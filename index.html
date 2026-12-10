@@ -219,12 +219,14 @@ figcaption { font-family: var(--font-mono); font-size: 0.78rem; color: var(--ink
 .shot img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
 .shot span { font-family: var(--font-mono); font-size: 0.76rem; color: var(--ink-dim); padding: 8px 10px; letter-spacing: 0.03em; }
 .shot:hover img { filter: brightness(1.12); }
-.review-shot { display: grid; grid-template-rows: 1fr auto; min-width: 0; border: 1px solid var(--line); background: var(--panel); }
+.review-shot { display: grid; grid-template-rows: auto 1fr; min-width: 0; border: 1px solid var(--line); background: var(--panel); }
 .review-shot:has(input:checked) { border-color: var(--sulphur); }
 .review-shot .shot { border: 0; }
 .review-check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-family: var(--font-mono); font-size: .85rem; }
 .review-check input { flex: 0 0 auto; width: 18px; height: 18px; margin: 0; accent-color: var(--sulphur); }
-.review-shot .review-check { padding: 10px 12px; border-top: 1px solid var(--line); }
+.review-shot .review-check { min-height: 44px; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--panel-2); color: var(--ink); }
+.review-shot .review-check input { width: 22px; height: 22px; }
+.review-shot .review-check:hover, .review-shot .review-check:has(input:checked) { color: var(--sulphur); }
 #lb-review { padding: 8px 12px; border: 1px solid var(--line); background: var(--panel-2); }
 .gallery-review { position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px; border: 1px solid var(--line); border-top-color: var(--sulphur); background: var(--panel); }
 .gallery-review output { color: var(--sulphur); font-family: var(--font-mono); }
@@ -742,12 +744,13 @@ html.gate-open { overflow: hidden; }
   <div class="wrap">
     <div class="view-head">
       <p class="label"><span lang="ru">Галерея</span><span lang="en">Gallery</span></p>
-      <h2><span lang="ru">Кадры и концепт-арт</span><span lang="en">Screenshots and concept art</span></h2>
-      <p class="lead"><span lang="ru">Рассветы под куполом, ночные улицы, разговоры и бои. Большинство кадров снято игровой камерой. В галерее есть сюжетные спойлеры.</span><span lang="en">Dawn under the dome, streets at night, conversations and battles. Most frames use the in-game camera. Some images contain story spoilers.</span></p>
+      <h2 id="gallery-title"><span lang="ru">Кадры и концепт-арт</span><span lang="en">Screenshots and concept art</span></h2>
+      <h2 id="review-title" hidden><span lang="ru">Отбор кадров для удаления</span><span lang="en">Mark images for removal</span></h2>
+      <p class="lead" id="gallery-intro"><span lang="ru">Рассветы под куполом, ночные улицы, разговоры и бои. Большинство кадров снято игровой камерой. В галерее есть сюжетные спойлеры.</span><span lang="en">Dawn under the dome, streets at night, conversations and battles. Most frames use the in-game camera. Some images contain story spoilers.</span></p>
+      <div class="btns" id="review-enter" hidden><a class="btn primary" href="#gallery/review"><span lang="ru">Отметить фото для удаления</span><span lang="en">Mark images for removal</span></a></div>
+      <p class="lead" id="review-help" hidden><span lang="ru">Поставь галочку «Убрать из галереи» над каждым ненужным фото. Когда закончишь, скопируй или скачай список.</span><span lang="en">Check “Remove from gallery” above each image you want removed. When you’re done, copy or download the list.</span></p>
     </div>
     <div class="section">
-      <a class="btn" id="review-enter" href="#gallery/review" hidden><span lang="ru">Отбор кадров</span><span lang="en">Review images</span></a>
-      <p class="lead" id="review-help" hidden><span lang="ru">Отметь кадры, которые нужно убрать. Галочки сохраняются в этом браузере. Готовый список можно скопировать или скачать.</span><span lang="en">Mark the images you want removed. Your selections are saved in this browser. You can copy or download the list.</span></p>
       <div class="grid-gal" id="gal"></div>
       <p id="review-empty" hidden><span lang="ru">Пока ни одного отмеченного кадра.</span><span lang="en">No images marked yet.</span></p>
       <div class="gallery-review" id="gallery-review" role="region" aria-label="Отбор кадров" hidden>
@@ -1644,12 +1647,15 @@ function renderGallery() {
   gallery.innerHTML = galleryFeed.map((shot, i) => {
     const button = shotButton(shot, i, newFrames.includes(shot) || shot.src.endsWith(".png"));
     if (!reviewing) return button;
-    return `<div class="review-shot">${button}<label class="review-check"><input type="checkbox" data-mark="${i}" aria-label="${esc(T("Убрать: ", "Remove: ") + shot[lang])}"><span>${T("Убрать из галереи", "Remove from gallery")}</span></label></div>`;
+    return `<div class="review-shot"><label class="review-check"><input type="checkbox" data-mark="${i}" aria-label="${esc(T("Убрать: ", "Remove: ") + shot[lang])}"><span>${T("Убрать из галереи", "Remove from gallery")}</span></label>${button}</div>`;
   }).join("");
   reviewPanel.hidden = !reviewing;
   reviewPanel.setAttribute("aria-label", T("Отбор кадров", "Image review"));
   document.getElementById("review-help").hidden = !reviewing;
-  document.getElementById("review-enter").hidden = reviewing || location.protocol !== "file:";
+  document.getElementById("review-title").hidden = !reviewing;
+  document.getElementById("review-enter").hidden = reviewing;
+  document.getElementById("gallery-title").hidden = reviewing;
+  document.getElementById("gallery-intro").hidden = reviewing;
   updateReview();
 }
 
