@@ -747,7 +747,6 @@ html.gate-open { overflow: hidden; }
       <h2 id="gallery-title"><span lang="ru">Кадры и концепт-арт</span><span lang="en">Screenshots and concept art</span></h2>
       <h2 id="review-title" hidden><span lang="ru">Отбор кадров для удаления</span><span lang="en">Mark images for removal</span></h2>
       <p class="lead" id="gallery-intro"><span lang="ru">Рассветы под куполом, ночные улицы, разговоры и бои. Большинство кадров снято игровой камерой. В галерее есть сюжетные спойлеры.</span><span lang="en">Dawn under the dome, streets at night, conversations and battles. Most frames use the in-game camera. Some images contain story spoilers.</span></p>
-      <div class="btns" id="review-enter" hidden><a class="btn primary" href="#gallery/review"><span lang="ru">Отметить фото для удаления</span><span lang="en">Mark images for removal</span></a></div>
       <p class="lead" id="review-help" hidden><span lang="ru">Поставь галочку «Убрать из галереи» над каждым ненужным фото. Когда закончишь, скопируй или скачай список.</span><span lang="en">Check “Remove from gallery” above each image you want removed. When you’re done, copy or download the list.</span></p>
     </div>
     <div class="section">
@@ -1661,7 +1660,6 @@ function renderGallery() {
   reviewPanel.setAttribute("aria-label", T("Отбор кадров", "Image review"));
   document.getElementById("review-help").hidden = !reviewing;
   document.getElementById("review-title").hidden = !reviewing;
-  document.getElementById("review-enter").hidden = reviewing;
   document.getElementById("gallery-title").hidden = reviewing;
   document.getElementById("gallery-intro").hidden = reviewing;
   updateReview();
