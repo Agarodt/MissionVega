@@ -219,6 +219,19 @@ figcaption { font-family: var(--font-mono); font-size: 0.78rem; color: var(--ink
 .shot img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
 .shot span { font-family: var(--font-mono); font-size: 0.76rem; color: var(--ink-dim); padding: 8px 10px; letter-spacing: 0.03em; }
 .shot:hover img { filter: brightness(1.12); }
+.review-shot { display: grid; grid-template-rows: 1fr auto; min-width: 0; border: 1px solid var(--line); background: var(--panel); }
+.review-shot:has(input:checked) { border-color: var(--sulphur); }
+.review-shot .shot { border: 0; }
+.review-check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-family: var(--font-mono); font-size: .85rem; }
+.review-check input { flex: 0 0 auto; width: 18px; height: 18px; margin: 0; accent-color: var(--sulphur); }
+.review-shot .review-check { padding: 10px 12px; border-top: 1px solid var(--line); }
+#lb-review { padding: 8px 12px; border: 1px solid var(--line); background: var(--panel-2); }
+.gallery-review { position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px; border: 1px solid var(--line); border-top-color: var(--sulphur); background: var(--panel); }
+.gallery-review output { color: var(--sulphur); font-family: var(--font-mono); }
+.gallery-review .btn { padding: 7px 10px; cursor: pointer; letter-spacing: 0; text-transform: none; }
+.gallery-review button:disabled { opacity: .45; cursor: default; }
+#review-status { color: var(--ink-dim); font-size: .85rem; }
+#review-status:empty { display: none; }
 
 .lightbox { position: fixed; inset: 0; z-index: 20; background: rgba(10,7,5,0.94); display: grid; grid-template-rows: 1fr auto; padding: calc(env(safe-area-inset-top, 0px) + 16px) max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 16px) max(16px, env(safe-area-inset-left, 0px)); gap: 12px; }
 .lightbox img { max-height: 100%; max-width: 100%; margin: auto; object-fit: contain; min-height: 0; border: 1px solid var(--line); }
@@ -732,7 +745,20 @@ html.gate-open { overflow: hidden; }
       <h2><span lang="ru">Кадры и концепт-арт</span><span lang="en">Screenshots and concept art</span></h2>
       <p class="lead"><span lang="ru">Рассветы под куполом, ночные улицы, разговоры и бои. Большинство кадров снято игровой камерой. В галерее есть сюжетные спойлеры.</span><span lang="en">Dawn under the dome, streets at night, conversations and battles. Most frames use the in-game camera. Some images contain story spoilers.</span></p>
     </div>
-    <div class="section"><div class="grid-gal" id="gal"></div></div>
+    <div class="section">
+      <a class="btn" id="review-enter" href="#gallery/review" hidden><span lang="ru">Отбор кадров</span><span lang="en">Review images</span></a>
+      <p class="lead" id="review-help" hidden><span lang="ru">Отметь кадры, которые нужно убрать. Галочки сохраняются в этом браузере. Готовый список можно скопировать или скачать.</span><span lang="en">Mark the images you want removed. Your selections are saved in this browser. You can copy or download the list.</span></p>
+      <div class="grid-gal" id="gal"></div>
+      <p id="review-empty" hidden><span lang="ru">Пока ни одного отмеченного кадра.</span><span lang="en">No images marked yet.</span></p>
+      <div class="gallery-review" id="gallery-review" role="region" aria-label="Отбор кадров" hidden>
+        <output id="review-count" aria-live="polite"></output>
+        <label class="review-check"><input id="review-filter" type="checkbox"><span lang="ru">Только отмеченные</span><span lang="en">Marked only</span></label>
+        <button class="btn" type="button" id="review-copy"><span lang="ru">Скопировать список</span><span lang="en">Copy list</span></button>
+        <button class="btn" type="button" id="review-download"><span lang="ru">Скачать список</span><span lang="en">Download list</span></button>
+        <a class="btn" href="#gallery"><span lang="ru">Готово</span><span lang="en">Done</span></a>
+        <span id="review-status" role="status"></span>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -1075,6 +1101,7 @@ html.gate-open { overflow: hidden; }
   <div class="lb-bar">
     <button type="button" id="lb-prev">←</button>
     <p id="lb-cap"></p>
+    <label class="review-check" id="lb-review" hidden><input type="checkbox" id="lb-review-mark"><span lang="ru">Убрать из галереи</span><span lang="en">Remove from gallery</span></label>
     <button type="button" id="lb-next">→</button>
     <button type="button" id="lb-close"><span lang="ru">Закрыть</span><span lang="en">Close</span></button>
   </div>
@@ -1595,10 +1622,87 @@ let galList = [];
 function shotButton(shot, i, fullFrame) {
   return `<button type="button" class="shot${fullFrame ? " game-frame" : ""}" data-i="${i}"><img src="${shotSrc(shot)}" alt="" loading="lazy"><span>${esc(shot[lang])}</span></button>`;
 }
+const gallery = document.getElementById("gal");
+const reviewPanel = document.getElementById("gallery-review");
+const reviewFilter = document.getElementById("review-filter");
+const reviewStatus = document.getElementById("review-status");
+const reviewCopy = document.getElementById("review-copy");
+const reviewDownload = document.getElementById("review-download");
+const lbReview = document.getElementById("lb-review");
+const lbReviewMark = document.getElementById("lb-review-mark");
+const reviewStorageKey = "mv-gallery-removal-list";
+let reviewing = location.hash === "#gallery/review";
+let galleryLightbox = false;
+let markedShots = new Set();
+
+try {
+  const saved = JSON.parse(localStorage.getItem(reviewStorageKey));
+  if (Array.isArray(saved)) markedShots = new Set(saved.filter(src => galleryByPath.has(src)));
+} catch (e) {}
+
 function renderGallery() {
-  document.getElementById("gal").innerHTML = galleryFeed.map((shot, i) =>
-    shotButton(shot, i, newFrames.includes(shot) || shot.src.endsWith(".png"))).join("");
+  gallery.innerHTML = galleryFeed.map((shot, i) => {
+    const button = shotButton(shot, i, newFrames.includes(shot) || shot.src.endsWith(".png"));
+    if (!reviewing) return button;
+    return `<div class="review-shot">${button}<label class="review-check"><input type="checkbox" data-mark="${i}" aria-label="${esc(T("Убрать: ", "Remove: ") + shot[lang])}"><span>${T("Убрать из галереи", "Remove from gallery")}</span></label></div>`;
+  }).join("");
+  reviewPanel.hidden = !reviewing;
+  reviewPanel.setAttribute("aria-label", T("Отбор кадров", "Image review"));
+  document.getElementById("review-help").hidden = !reviewing;
+  document.getElementById("review-enter").hidden = reviewing || location.protocol !== "file:";
+  updateReview();
 }
+
+function updateReview() {
+  const count = markedShots.size;
+  document.getElementById("review-count").textContent = T(`Отмечено ${count} из ${galleryFeed.length}`, `Marked ${count} of ${galleryFeed.length}`);
+  reviewCopy.disabled = reviewDownload.disabled = count === 0;
+  document.getElementById("review-empty").hidden = !reviewing || !reviewFilter.checked || count > 0;
+  gallery.querySelectorAll("[data-mark]").forEach(input => {
+    input.checked = markedShots.has(galleryFeed[Number(input.dataset.mark)].src);
+    input.closest(".review-shot").hidden = reviewFilter.checked && !input.checked;
+  });
+}
+
+function markShot(shot, checked) {
+  if (checked) markedShots.add(shot.src);
+  else markedShots.delete(shot.src);
+  reviewStatus.textContent = "";
+  try {
+    localStorage.setItem(reviewStorageKey, JSON.stringify([...markedShots]));
+  } catch (e) {
+    reviewStatus.textContent = T("Браузер не сохранил отметки. Скачай список перед закрытием.", "Selections could not be saved. Download the list before closing.");
+  }
+  updateReview();
+}
+
+function reviewList() {
+  return galleryFeed
+    .filter(shot => markedShots.has(shot.src))
+    .map(shot => `- ${shot[lang]} — ${shot.src}`)
+    .join("\n");
+}
+
+gallery.addEventListener("change", ({ target }) => {
+  if (target.matches("[data-mark]")) markShot(galleryFeed[Number(target.dataset.mark)], target.checked);
+});
+reviewFilter.addEventListener("change", updateReview);
+reviewCopy.addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(reviewList());
+    reviewStatus.textContent = T("Список скопирован.", "List copied.");
+  } catch (e) {
+    reviewStatus.textContent = T("Скопировать не удалось. Скачай список.", "Copy failed. Download the list instead.");
+  }
+});
+reviewDownload.addEventListener("click", () => {
+  const href = URL.createObjectURL(new Blob([reviewList() + "\n"], { type: "text/plain;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = href;
+  link.download = "mission-vega-gallery-removal.txt";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(href), 1000);
+});
 function renderHomePlaces() {
   let index = 0;
   document.getElementById("home-places").innerHTML = PLACES.map(place => {
@@ -1614,15 +1718,35 @@ function renderHomeEditorial() {
 }
 const lb = document.getElementById("lb"), lbImg = document.getElementById("lb-img"), lbCap = document.getElementById("lb-cap");
 let lbIndex = 0;
-function openLb(i) { lbIndex = (i + galList.length) % galList.length; const x = galList[lbIndex]; lbImg.src = shotSrc(x); lbImg.alt = x[lang]; lbCap.textContent = x[lang] + "  ·  " + (lbIndex + 1) + " / " + galList.length; lb.hidden = false; document.getElementById("lb-close").focus(); }
+function openLb(i) {
+  lbIndex = (i + galList.length) % galList.length;
+  const shot = galList[lbIndex];
+  lbImg.src = shotSrc(shot);
+  lbImg.alt = shot[lang];
+  lbCap.textContent = shot[lang] + "  ·  " + (lbIndex + 1) + " / " + galList.length;
+  lbReview.hidden = !galleryLightbox;
+  lbReviewMark.checked = galleryLightbox && markedShots.has(shot.src);
+  lb.hidden = false;
+  document.getElementById("lb-close").focus();
+}
 function closeLb() {
   lb.hidden = true;
+  galleryLightbox = false;
   lbImg.removeAttribute("src");
   lbImg.alt = "";
   lbCap.textContent = "";
 }
+gallery.addEventListener("click", e => {
+  const button = e.target.closest("[data-i]");
+  if (!button) return;
+  const shot = galleryFeed[Number(button.dataset.i)];
+  galleryLightbox = reviewing;
+  galList = reviewing && reviewFilter.checked ? galleryFeed.filter(item => markedShots.has(item.src)) : galleryFeed;
+  openLb(galList.indexOf(shot));
+});
+lbReviewMark.addEventListener("change", () => markShot(galList[lbIndex], lbReviewMark.checked));
 for (const [id, shots] of [
-  ["gal", galleryFeed], ["home-places", homeShots],
+  ["home-places", homeShots],
   ["home-architecture-shots", architectureShots], ["home-squad", homeSquadShots],
 ]) {
   document.getElementById(id).addEventListener("click", e => {
@@ -1784,6 +1908,11 @@ const VIEWS = ["home", "tactics", "world", "factions", "people", "places", "gall
 const SECTION_LINKS = { "tactics/updates": "tactics-updates", "mechanics/classics": "mechanics-classics" };
 function route() {
   const [h, filter] = location.hash.slice(1).split("/");
+  const reviewMode = location.hash === "#gallery/review";
+  if (reviewing !== reviewMode) {
+    reviewing = reviewMode;
+    renderGallery();
+  }
   if (h === "people") { hiresOnly = filter === "hire"; renderPeople(); }
   if (h === "arsenal" && CATS.some(c => c.id === filter)) { cat = filter; renderItems(); }
   const v = VIEWS.includes(h) ? h : "home";
